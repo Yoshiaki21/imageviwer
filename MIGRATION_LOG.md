@@ -1,0 +1,94 @@
+# gpui-kit 0.6.6 → 0.11.0 移行ログ
+
+手順は `MIGRATION_gpui-kit_0.6_to_0.11.md`。ブランチ `chore/gpui-kit-0.11`。
+
+## 計測環境
+
+- Linux: Manjaro（kernel 6.18.63）/ KDE Plasma Wayland / 32 スレッド
+- rustc 1.100.0 / cargo 1.100.0
+- Windows: このマシンでは実行できないため、各段階の G1〜G5 は **要手動確認**（下記「Windows での手順」）
+
+## G4・G5 の方法（Linux）
+
+スクリプトは `tools/migration-bench/`（使い方は同ディレクトリの README）。`/dev/uinput` で実際のキー・マウス入力を送る。
+
+- exe は `cargo build --release --features perf-log` のもの。perf-log の行は verbose なしでも `viewer.log` に出る
+- 計測フォルダ: `make_set.sh` で作る 50 枚（`写真フォルダ/画像_001〜050`。i%5 が 0,1 → JPEG 6000×4000、
+  2,3 → PNG 4000×3000、4 → JPEG XL 4000×3000。seed 固定）
+- G5（`drive.py`、3 回）: 1 回ごとに `画像_001.jpg` で起動 → → を 1 秒間隔で 10 回 → Enter でフルスクリーン →
+  Ctrl+ホイール上 5 ノッチ → 3 秒ドラッグ → Ctrl+ホイール下でフィットに戻す
+  - 起動: `startup to first image painted` の中央値
+  - 切替: 各回 10 回の `image switch` の中央値の、3 回分の中央値（1 秒間隔なので先読み済みの画像への切替）
+  - ズーム中フレーム: 各回の `zoom/pan frames` の avg・max の中央値。「`render()` の開始〜その描画フレームの paint」
+    の CPU 時間で、GPU の提示待ちは含まない
+  - 起動時間は回によって ±50ms ほどぶれる（187〜272ms を観測）。この幅を超える悪化を「明確な悪化」とみなす
+- G4（`g4.py`）: 3 つの兄弟フォルダ（日本語名）で、キー・クリック・ホイール・ズーム・ドラッグ・フルスクリーン・
+  ↑↓・R・F5・Delete・Meta+右ドラッグでのリサイズ・Ctrl+Q を操作し、debug ログで各操作の結果を確かめる。
+  スクリーンショットで見た目も確認する。Delete でゴミ箱に入れたテスト用ファイルは、終わったらゴミ箱から消す
+- X11: KDE は Wayland セッションのため、`G4_X11=1`（`WAYLAND_DISPLAY` を外して XWayland 上で X11 バックエンドを使う）で代用する
+
+### 自動化できない・していない G4 項目
+
+- リサイズ中のちらつき: スクリーンショットではフレーム単位のちらつきを見られない。リサイズ後の表示崩れだけを確認する
+- 実 X11 セッション: 上の XWayland で代用
+- Windows の全項目: 下記の手順で **要手動確認**
+
+## Windows での手順（要手動確認・各段階共通）
+
+1. その段階のコミット（`migration/stage-N` タグ）をチェックアウト
+2. `cargo build` / `cargo build --release` / `cargo clippy --all-targets -- -D warnings` / `cargo test`
+3. `cargo build --release --features perf-log` の exe を別フォルダにコピーし、上と同じ計測フォルダ（`make_set.sh` は
+   ImageMagick と cjxl が要るので、Linux で作ったものをコピーしてよい）で G4 と G5 を行う
+
+## 性能表（Linux / KDE Wayland、中央値）
+
+| 段階 | gpui-kit | 起動 (ms) | 切替 (ms) | ズーム中フレーム 平均 / 最大 (ms) |
+|---|---|---|---|---|
+| 0 | 0.6.6 | 262.9（271.6 / 262.9 / 231.6） | 6.30（5.60 / 6.30 / 6.55） | 0.27 / 0.56 |
+
+---
+
+## Stage 0: 準備（gpui-kit 0.6.6 のまま）
+
+- 解決後の版: gpui-kit 0.6.6 / gpui-component 0.6.6 / gpui-base 0.6.6 / gpui-pre 0.3.6
+- 修正内容:
+  - `Cargo.toml`: feature `perf-log` を追加（既定は無効）
+  - `src/perf.rs`（新規）: 起動・切替・ズーム中フレームの計測。無効時は空の関数
+  - `src/viewer.rs`: 切替の要求（`step_image` / `step_folder` / `show_random_image`）、画像の差し替え
+    （`show` / `content_changed`）、`render` に計測点を追加
+  - `src/main.rs`: 起動時刻の記録
+  - `src/logging.rs`: perf-log 有効時のみ `imageviewer::perf` の Info を通す（release の既定は Warn 以上だけのため）
+  - `CLAUDE.md`: Critical Paths とコマンドに追記
+  - `tools/migration-bench/`（新規）: G4・G5 を uinput で自動化するスクリプト
+- G1: OK（debug / release とも）
+- G2: OK。`cargo clippy --all-targets -- -D warnings` の既存警告は **0 件**（`--features perf-log` でも 0 件）
+- G3: OK（104 passed。zune-jpegxl を使う JPEG XL のテストを含む）
+- G4: Wayland 23/23 OK。X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目が効かない。下記）。
+  Windows 11 項目は要手動確認
+- G5: 起動 262.9 ms / 切替 6.30 ms / フレーム 平均 0.27 ms 最大 0.56 ms（これが基準値）
+- 想定外の事象・判断保留事項:
+  - crates.io には gpui-kit **0.12.0** が既に出ている。指示書どおり 0.11 までとする
+  - jxl-rs（`jxl` / `jxl-image-rs-integration`）は 0.8.0 が最新のまま。更新不要
+  - **X11 バックエンドでは、Ctrl なしホイールの最初の 1 ノッチが捨てられる**（2 ノッチ目からは 1 ノッチ = 1 枚）。
+    Wayland は 1 ノッチ目から効く。版を上げる前からの挙動で、gpui の X11 実装が最初のスクロールを
+    基準値として扱うためと見られる。各段階で `wheelprobe.py ... x11` を流し、変化がないかを見る
+  - 終了時の `window not found` の ERROR（CLAUDE.md §6）は、今回の Ctrl+Q・SIGTERM のどちらでも出なかった
+  - `tools/migration-bench/` を追加（G4・G5 の自動化スクリプト）
+
+### 影響しそうな API の使用箇所
+
+```
+src/viewer.rs:50-60   KeyBinding::new("right" など, ...)    — 文字列リテラルのみ（設定ファイルからの動的割り当てなし）→ 段階2 の &'static str 化は影響なしの見込み
+src/viewer.rs:549     ScrollWheelEvent（on_scroll_wheel）   — 段階2 の ScrollWheel → Scroll 改名の影響候補
+src/viewer.rs:566     ScrollWheelEvent（zoom_by_wheel）
+src/viewer.rs:1019    impl Render ... -> impl IntoElement   — 通常の Render。自前の Element 実装はなし
+src/main.rs:30        use gpui_kit::component::Root
+src/main.rs:90        cx.open_window(options, ...)         — 段階1 の gpui_kit::open_window / WindowExt 移行の対象
+src/main.rs:103       Root::new(view, window, cx)
+src/main.rs:150       WindowHandle<Root>
+src/main.rs:230       Bounds::centered(None, size, cx)     — 段階5 の WindowBounds::centered の変更が Bounds::centered にも及ぶか確認する
+```
+
+該当なし: `Modifiers::secondary` / `Keystroke::parse` / `unparse` / `impl Element for` / `Path<` /
+`WindowBounds::centered`（`Bounds::centered` は上記）/ `FillOptions` / `text_system` / `Theme {` / `TooltipRequest`。
+gpui-component のコンポーネントは `Root` 以外使っていない（DatePicker / Chart / TextView / Textarea なども未使用）。

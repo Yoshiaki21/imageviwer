@@ -93,6 +93,7 @@
 | `config.toml` の項目追加・書式変更 | `src/config.rs` |
 | ログの出力先・書式・フィルタ | `src/logging.rs` |
 | 性能計測ログ（起動〜最初の表示・画像切替・ズーム／パン中のフレーム時間） | `src/perf.rs`（`--features perf-log` のときだけ有効。無効時は空の関数） |
+| 動作確認・性能計測の自動化（uinput で実際に操作する。Linux/KDE 専用） | `tools/migration-bench/`（使い方は同ディレクトリの README、結果の記録は `MIGRATION_LOG.md`） |
 | `config.toml` / `viewer.log` の置き場所 | `src/app_paths.rs` |
 | エラーをユーザーに見せる（メッセージボックス・パニックフック） | `src/report.rs` |
 | 多重起動制御・既存ウィンドウへのパス受け渡し | `src/ipc/mod.rs`（共通 API）、`src/ipc/unix.rs`、`src/ipc/windows.rs` |
