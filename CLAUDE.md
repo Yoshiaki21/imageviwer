@@ -219,7 +219,7 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
 - 2026-11-11: Ctrl+ホイールのズームと拡大中のドラッグ移動を追加（`src/zoom.rs`、`[zoom] step_percent`）。
   仕様 §5・§12 を改めた。KDE 版の実機で確認。Windows 版の実機確認はまだ（後で行う）。
 - 2026-12-01: gpui-kit を 0.6.6 → 0.12.0 に段階的に更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。
-- 2026-12-01: gpui-kit 0.12.0 を Windows 版の実機で確認（ズーム・ドラッグ移動の Windows 確認を含む）。
+- 2026-12-01: gpui-kit 0.12.0 を Windows 版の実機で確認（自動操作による確認と、ユーザーによる確認。ズーム・ドラッグ移動の Windows 確認を含む）。
   rust-version を 1.100 に、clippy 1.100 の新しい lint に合わせて `ipc/windows.rs` を修正。
 
 ---

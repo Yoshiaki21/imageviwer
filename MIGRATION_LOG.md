@@ -276,7 +276,7 @@ rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_deriv
 - 切替は 1 秒間隔で → を押すので、ほぼ先読み済みの画像への切替（表示までの描画時間）を測っている
 - 動作（G4）は全段階で Stage 0 と同じ結果。X11 の「Ctrl なしホイールの 1 ノッチ目が効かない」は移行前からの挙動
 - ソースの変更は 2 か所だけ: `gpui_kit::open_window`（Stage 1）と `ScrollEvent` / `on_scroll`（Stage 2）
-- **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」
+- **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」。最終版（0.12.0）は末尾の「Windows での確認」で確認済み
 
 ---
 
@@ -333,3 +333,4 @@ rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_deriv
 - 性能（参考。計測フォルダが Linux と違うので表とは比べられない）: 起動 191.6 / 199.0 / 271.2 ms、
   切替 2.1〜16.3 ms（先読み済み）・フォルダ移動 18.9〜44.1 ms、ズーム中フレーム 平均 0.21 ms / 最大 0.29 ms
 - 未確認: リサイズ中のちらつき（スクリーンショットでは見られない）、G5 の 3 回計測、GPUI Fast（Stage 6）
+- ユーザーも Windows の実機で動作を確認した（2026-12-01）
