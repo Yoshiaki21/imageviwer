@@ -2,7 +2,7 @@
 name = "imageviewer"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.100"
 description = "Minimal fullscreen-capable image viewer for Windows 11 and Linux (KDE)"
 license = "MIT"
 build = "build.rs"

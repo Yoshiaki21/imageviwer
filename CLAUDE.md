@@ -39,7 +39,7 @@
 
 ### 2. 技術スタック
 
-- 言語: Rust 2021 edition / rust-version 1.90（`std::fs::File::try_lock` を使うため 1.89 以上が必須）
+- 言語: Rust 2021 edition / rust-version 1.100（gpui-pre 0.3.15 が 1.100 で安定化した API を使い、1.99 ではビルドできないため）
 - GUI: `gpui-kit 0.12`（gpui-pre 0.3.15）。gpui 本体・`gpui-component`・既定アイコンを 1 クレートで再エクスポートする公式の入口で、
   `gpui` と `gpui-component` のバージョン不整合が起きないため採用。`use gpui_kit::*;` が gpui、
   `gpui_kit::component` が gpui-component。
@@ -181,6 +181,9 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
 - **終了時に gpui が `window not found` を ERROR で 1 行出す。** gpui 内部の
   `on_visibility_change` コールバックがウィンドウ破棄後に発火するためで、こちらの不具合ではない。
   `viewer.log` に毎回 1 行残る。
+- **Windows で Delete すると gpui が `RefCell already borrowed` を ERROR で数行出す。** ゴミ箱への移動
+  （`trash` の COM 呼び出し）の間に Windows のメッセージが処理され、gpui の描画要求が再入するため。
+  移動は成功し、表示も正常。gpui-kit 0.6.6 の頃から出ている（0.12.0 で比較して確認）。
 - **Delete の失敗は `report::error` 経由。** Linux ではメッセージボックスが無く stderr にしか出ないため、
   KDE ではログ（`viewer.log`）でしか気付けない。
 - 起動時・関連付け・↑↓ の最初の 1 枚は UI スレッドで同期デコードする（黒い画面を出さないため）。
@@ -215,7 +218,9 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
   Windows 版と KDE 版の実機で確認。
 - 2026-11-11: Ctrl+ホイールのズームと拡大中のドラッグ移動を追加（`src/zoom.rs`、`[zoom] step_percent`）。
   仕様 §5・§12 を改めた。KDE 版の実機で確認。Windows 版の実機確認はまだ（後で行う）。
-- 2026-12-01: gpui-kit を 0.6.6 → 0.12.0 に段階的に更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。Windows 版の実機確認はまだ。
+- 2026-12-01: gpui-kit を 0.6.6 → 0.12.0 に段階的に更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。
+- 2026-12-01: gpui-kit 0.12.0 を Windows 版の実機で確認（ズーム・ドラッグ移動の Windows 確認を含む）。
+  rust-version を 1.100 に、clippy 1.100 の新しい lint に合わせて `ipc/windows.rs` を修正。
 
 ---
 
