@@ -46,9 +46,12 @@
   ウィンドウは `gpui_kit::open_window` で開く（Root の組み立てを gpui-kit に任せる、0.7 以降の推奨）。
 - 画像デコード: `image 0.25`（`png` / `jpeg` フィーチャのみ）。gpui 自身と同じメジャー版なので
   `image::Frame` が `gpui::RenderImage` にそのまま渡せる。
-- JPEG XL: `jxl-image-rs-integration 0.8`（jxl-rs の `image` 用アダプタ。jxl-rs 本体 `jxl` は `=0.8.0` に固定される）。
-  `image::DynamicImage` に乗るので PNG/JPEG と同じ BGRA 変換を使い回せるため。向きの補正は jxl-rs が行う。
+- JPEG XL: `jxl =0.8.0`（jxl-rs 本体を直接使う）。BGRA8 を直接出力させ、変換・チャンネルの入れ替えをしないため
+  （`image` 用アダプタ `jxl-image-rs-integration` は RGB/16bit/float で出力し、その後の変換が重かった）。
+  向きの補正とグレースケールの 3 チャンネル化は jxl-rs が行う。
   出力の色空間を指定する API が無いので、埋め込みプロファイルが sRGB 以外の可逆画像はそのまま 8bit に丸めて表示する。
+- JPEG XL の 1 枚の並列デコード: `rayon 1.12`（jxl-rs の `JxlParallelRunner` を実装する。gpui の依存に既にあり、
+  ビルドが増えないため）。JPEG XL 専用のプールを gpui のバックグラウンドスレッドとは別に持つ。
 - テスト用の JPEG XL の生成: `zune-jpegxl` + `zune-core`（dev-dependencies のみ）。`image` も jxl-rs も
   JPEG XL をエンコードできず、バイナリのテスト画像をリポジトリに置かずに済むため。
 - 設定: `toml 0.9` + `serde`（読み込みのみ。書き出しは手書き。理由は §4）
@@ -88,13 +91,15 @@
 | ズーム速度の設定 | `config.rs` の `ZoomConfig`（`[zoom] step_percent`） |
 | フォルダ名・ファイル名の表示／「前（次）のフォルダはありません」等のお知らせ | `src/viewer.rs` の `show_caption()` / `display_caption()` / `render_caption()`（種類は `CaptionText`）、表示時間は `config.rs` の `OverlayConfig` |
 | 対応画像フォーマットの追加 | `src/media/mod.rs` の `ImageFormat` に列挙子を追加し、`src/media/<形式>.rs` を作る |
-| 画像のデコード処理そのもの | `src/media/png.rs` / `src/media/jpeg.rs`（共通部は `mod.rs` の `decode_as`）、`src/media/jxl.rs`（`image` に JXL の列挙子が無いので `decode_as` を通さない） |
+| 画像のデコード処理そのもの | `src/media/png.rs` / `src/media/jpeg.rs`（共通部は `mod.rs` の `decode_as`）、`src/media/jxl.rs`（jxl-rs の API を直接使うので `decode_as` を通さない。BGRA で受け取る `DecodedImage::from_bgra()`） |
+| JPEG XL の 1 枚の並列デコード（rayon プール・スレッド数） | `src/media/jxl_runner.rs` の `RayonRunner` / `pool()` |
 | フォルダ走査・次/前の画像・兄弟フォルダ探索 | `src/library.rs` |
 | ファイル名の並び順 | `src/natural_sort.rs` |
 | `config.toml` の項目追加・書式変更 | `src/config.rs` |
 | ログの出力先・書式・フィルタ | `src/logging.rs` |
 | 性能計測ログ（起動〜最初の表示・画像切替・ズーム／パン中のフレーム時間） | `src/perf.rs`（`--features perf-log` のときだけ有効。無効時は空の関数） |
 | 動作確認・性能計測の自動化（uinput で実際に操作する。Linux/KDE 専用） | `tools/migration-bench/`（使い方は同ディレクトリの README、結果の記録は `MIGRATION_LOG.md`） |
+| JPEG XL のデコード時間の計測（画像セットの生成・デコード単体のベンチ） | `tools/jxl-bench/`（README）、ベンチ本体は `src/media/bench.rs` の `jxl_bench`（`#[ignore]`）。計画と結果は `docs/jxl-speedup-plan.md` / `docs/jxl-speedup-results.md` |
 | `config.toml` / `viewer.log` の置き場所 | `src/app_paths.rs` |
 | エラーをユーザーに見せる（メッセージボックス・パニックフック） | `src/report.rs` |
 | 多重起動制御・既存ウィンドウへのパス受け渡し | `src/ipc/mod.rs`（共通 API）、`src/ipc/unix.rs`、`src/ipc/windows.rs` |
@@ -188,12 +193,15 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
   KDE ではログ（`viewer.log`）でしか気付けない。
 - 起動時・関連付け・↑↓ の最初の 1 枚は UI スレッドで同期デコードする（黒い画面を出さないため）。
   巨大な画像ではその瞬間だけ固まる。↑↓ を押しっぱなしにした場合も同様。
+- **JPEG XL は 1 枚を rayon のプール（既定はコア数−1 スレッド）で並列にデコードする。** 先読みの同時デコード（最大 4）も
+  同じプールを共有するので、CPU を使うスレッド数はプールの数を超えない。スレッド数は環境変数 `IMAGEVIEWER_JXL_THREADS`
+  で変えられる（計測用。`config.toml` には無い。マシンで最適値が違うという結果が出ていないため）。
 - 先読みのメモリは 1 枚＝幅×高さ×4 バイト。既定（先 4・前 2）で 2304×1792 なら約 115MB、
   上限は `[prefetch] memory_mb`。
 - `config.toml` の書き出しは終了時（ウィンドウを閉じる／Esc／Ctrl+Q）と、起動時に `[last_opened]` が
   使えず記録を消したときだけ。強制終了ではその回の位置・ウィンドウサイズ・`[folder_history]` は保存されない。
-- **jxl-rs は発展途上（0.x）。このプロジェクトを更新するときは毎回、jxl-rs（crates.io の `jxl` /
-  `jxl-image-rs-integration`）の新しい版が出ていないか確認し、できれば最新版に更新する。**
+- **jxl-rs は発展途上（0.x）。このプロジェクトを更新するときは毎回、jxl-rs（crates.io の `jxl`）の新しい版が
+  出ていないか確認し、できれば最新版に更新する。**
   0.x の間は版が上がるたびに API が変わりうるので、`Cargo.toml` の版指定を上げて `src/media/jxl.rs` を
   直し、`cargo test` を通す。出力の色空間を指定する API が増えていれば sRGB 出力に切り替える（仕様 §6）。
   互換性のない版しかなく更新を見送る場合は、その理由を一言ここに残す。
@@ -221,6 +229,8 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
 - 2026-12-01: gpui-kit を 0.6.6 → 0.12.0 に段階的に更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。
 - 2026-12-01: gpui-kit 0.12.0 を Windows 版の実機で確認（自動操作による確認と、ユーザーによる確認。ズーム・ドラッグ移動の Windows 確認を含む）。
   rust-version を 1.100 に、clippy 1.100 の新しい lint に合わせて `ipc/windows.rs` を修正。
+- 2026-12-01: JPEG XL のデコードを高速化（jxl-rs を直接使い BGRA8 で出力、rayon で 1 枚を並列化）。24MP で約 9 倍。
+  計画と計測は `docs/jxl-speedup-plan.md` / `docs/jxl-speedup-results.md`。KDE 版で確認。Windows 版の確認はまだ。
 
 ---
 

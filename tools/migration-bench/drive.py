@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """G5 driver: launches the perf-log viewer and drives it through /dev/uinput.
 
-Usage: BENCH_DIR=<dir> drive.py <viewer-binary> <label> [runs]
+Usage: BENCH_DIR=<dir> [BENCH_START=画像_001.jpg] [BENCH_INTERVAL=1.0] drive.py <viewer-binary> <label> [runs]
 
-Per run: start on 画像_001.jpg, press → 10 times ~1 s apart (aborts if the
+Per run: start on BENCH_START (default 画像_001.jpg), press → 10 times
+BENCH_INTERVAL seconds apart (default 1.0) (aborts if the
 first press does not switch the image, i.e. the viewer lacks focus), go
 fullscreen (Enter), Ctrl+wheel up 5 notches, drag ~3 s, Ctrl+wheel down back
 to fit, then kill the viewer. Prints the medians at the end.
@@ -68,6 +69,8 @@ def main():
     runs = int(sys.argv[3]) if len(sys.argv) > 3 else 3
     bench = os.environ.get("BENCH_DIR") or sys.exit("set BENCH_DIR (holds 写真フォルダ; results go there)")
     folder = os.path.join(bench, "写真フォルダ")
+    start_file = os.environ.get("BENCH_START", "画像_001.jpg")
+    interval = float(os.environ.get("BENCH_INTERVAL", "1.0"))
     out = os.path.join(bench, f"bin-{label}")
     os.makedirs(out, exist_ok=True)
     exe = os.path.join(out, "imageviewer")
@@ -94,7 +97,7 @@ def main():
         for run in range(1, runs + 1):
             ptr.emit((EV_ABS, ABS_X, cx), (EV_ABS, ABS_Y, cy))
             before = count(log, "startup to first image")
-            viewer = subprocess.Popen([exe, os.path.join(folder, "画像_001.jpg")])
+            viewer = subprocess.Popen([exe, os.path.join(folder, start_file)])
             try:
                 if not wait_for(log, "startup to first image", before, 10):
                     print("viewer did not paint; aborting"); ok = False; break
@@ -104,9 +107,9 @@ def main():
                 if not wait_for(log, "image switch", switches, 3):
                     print("first → did not switch the image (no focus?); aborting"); ok = False; break
                 for _ in range(9):
-                    time.sleep(1.0)
+                    time.sleep(interval)
                     key(KEY_RIGHT)
-                time.sleep(1.0)
+                time.sleep(max(interval, 1.0))
                 key(KEY_ENTER)  # fullscreen, so the screen centre is on the image
                 time.sleep(1.5)
                 ptr.emit((EV_ABS, ABS_X, cx), (EV_ABS, ABS_Y, cy))
@@ -153,6 +156,9 @@ def main():
     print("startup runs:", startup, "median", statistics.median(startup) if startup else None)
     run_medians = [statistics.median(r) for r in per_run]
     print("switch per-run medians:", run_medians, "median", statistics.median(run_medians) if run_medians else None)
+    run_maxes = [max(r) for r in per_run]
+    print("switch per-run max:", run_maxes, "median", statistics.median(run_maxes) if run_maxes else None)
+    print("switches shown per run:", [len(r) for r in per_run])
     if zoom:
         print("zoom avg:", [z[0] for z in zoom], "median", statistics.median(z[0] for z in zoom))
         print("zoom max:", [z[1] for z in zoom], "median", statistics.median(z[1] for z in zoom))

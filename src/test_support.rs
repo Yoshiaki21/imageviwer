@@ -84,6 +84,24 @@ impl TempTree {
             &encode_jxl(pixels.as_raw(), width, height, ColorSpace::RGBA),
         )
     }
+
+    /// Writes a real single-colour grayscale JPEG XL image, with an alpha
+    /// channel when `alpha` is given.
+    pub fn jxl_gray(
+        &self,
+        relative: &str,
+        width: u32,
+        height: u32,
+        luma: u8,
+        alpha: Option<u8>,
+    ) -> PathBuf {
+        let (pixel, colorspace) = match alpha {
+            Some(alpha) => (vec![luma, alpha], ColorSpace::LumaA),
+            None => (vec![luma], ColorSpace::Luma),
+        };
+        let pixels = pixel.repeat((width * height) as usize);
+        self.write(relative, &encode_jxl(&pixels, width, height, colorspace))
+    }
 }
 
 /// Encodes 8-bit pixels as a lossless JPEG XL file.
