@@ -40,9 +40,10 @@
 ### 2. 技術スタック
 
 - 言語: Rust 2021 edition / rust-version 1.90（`std::fs::File::try_lock` を使うため 1.89 以上が必須）
-- GUI: `gpui-kit 0.6`。gpui 本体・`gpui-component`・既定アイコンを 1 クレートで再エクスポートする公式の入口で、
+- GUI: `gpui-kit 0.11`（gpui-pre 0.3.14）。gpui 本体・`gpui-component`・既定アイコンを 1 クレートで再エクスポートする公式の入口で、
   `gpui` と `gpui-component` のバージョン不整合が起きないため採用。`use gpui_kit::*;` が gpui、
   `gpui_kit::component` が gpui-component。
+  ウィンドウは `gpui_kit::open_window` で開く（Root の組み立てを gpui-kit に任せる、0.7 以降の推奨）。
 - 画像デコード: `image 0.25`（`png` / `jpeg` フィーチャのみ）。gpui 自身と同じメジャー版なので
   `image::Frame` が `gpui::RenderImage` にそのまま渡せる。
 - JPEG XL: `jxl-image-rs-integration 0.8`（jxl-rs の `image` 用アダプタ。jxl-rs 本体 `jxl` は `=0.8.0` に固定される）。
@@ -214,6 +215,7 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
   Windows 版と KDE 版の実機で確認。
 - 2026-11-11: Ctrl+ホイールのズームと拡大中のドラッグ移動を追加（`src/zoom.rs`、`[zoom] step_percent`）。
   仕様 §5・§12 を改めた。KDE 版の実機で確認。Windows 版の実機確認はまだ（後で行う）。
+- 2026-12-01: gpui-kit を 0.6.6 → 0.11.0 に 5 段階で更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。Windows 版の実機確認はまだ。
 
 ---
 
