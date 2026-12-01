@@ -143,7 +143,10 @@ try:
         check("Ctrl+Q で正常終了", False, "10 秒で終わらない")
     cfg = open(os.path.join(bindir, "config.toml"), encoding="utf-8").read()
     check("終了時に config.toml へ位置を保存", "[last_opened]" in cfg and "フォルダC" in cfg)
-    check("ウィンドウのリサイズ（保存された幅が既定の 1024 から変わる）", "width = 1024" not in cfg,
+    # KWin resizes from the edge or corner nearest the pointer, which depends on
+    # where it placed the window, so either dimension may be the one that changes.
+    check("ウィンドウのリサイズ（保存された大きさが既定の 1024x768 から変わる）",
+          "width = 1024" not in cfg or "height = 768" not in cfg,
           [l for l in cfg.splitlines() if l.startswith(("width", "height"))].__str__())
 finally:
     if viewer and viewer.poll() is None:
