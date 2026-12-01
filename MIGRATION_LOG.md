@@ -45,6 +45,7 @@
 | 段階 | gpui-kit | 起動 (ms) | 切替 (ms) | ズーム中フレーム 平均 / 最大 (ms) |
 |---|---|---|---|---|
 | 0 | 0.6.6 | 262.9（271.6 / 262.9 / 231.6） | 6.30（5.60 / 6.30 / 6.55） | 0.27 / 0.56 |
+| 1 | 0.7.3 | 259.5（259.5 / 242.4 / 264.4） | 7.15（8.15 / 6.35 / 7.15） | 0.17 / 0.41 |
 
 ---
 
@@ -92,3 +93,22 @@ src/main.rs:230       Bounds::centered(None, size, cx)     — 段階5 の Windo
 該当なし: `Modifiers::secondary` / `Keystroke::parse` / `unparse` / `impl Element for` / `Path<` /
 `WindowBounds::centered`（`Bounds::centered` は上記）/ `FillOptions` / `text_system` / `Theme {` / `TooltipRequest`。
 gpui-component のコンポーネントは `Root` 以外使っていない（DatePicker / Chart / TextView / Textarea なども未使用）。
+
+---
+
+## Stage 1: gpui-kit 0.6.6 → 0.7.3
+
+- 解決後の版: gpui-kit 0.7.3 / gpui-component 0.7.3 / gpui-base 0.7.3 / gpui-pre 0.3.9
+- 修正内容:
+  - `Cargo.toml`: `gpui-kit = "=0.7.3"`
+  - `src/main.rs`: `cx.open_window` + `Root::new` を `gpui_kit::open_window` に置き換え、
+    `WindowHandle<Root>` を `AnyWindowHandle` に — 0.7 で推奨されるウィンドウ起動の API に合わせるため。
+    旧コードも 0.7.3 でそのままビルドでき、警告も出なかった（`component::Root` は `gpui_base::Root` の再エクスポートで、
+    `open_window` も中で同じ Root を組み立てる）。`gpui_kit::init(cx)` はウィンドウを開く前に呼んでおり、位置の変更は不要
+  - DatePicker / Plot / Chart / TooltipRequest / TextView は未使用のため対象外
+- G1〜G3: OK（clippy 警告 0、104 passed）
+- G4: Wayland 23/23 OK、X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目。Stage 0 と同じ）。Windows は要手動確認
+- G5: 起動 259.5 ms / 切替 7.15 ms / フレーム 平均 0.17 ms 最大 0.41 ms
+  （基準値との差: 起動 −3.4 ms、切替 +0.85 ms、フレーム 平均 −0.10 ms 最大 −0.15 ms。悪化なし）
+- 想定外の事象・判断保留事項: なし。`cargo update -p gpui-kit` で、gpui の推移的依存 57 クレートが Cargo.lock から消え
+  （bindgen・tracing-subscriber・x11-clipboard・gpui-pre-perf など）、3 クレート（objc2-core-services・objc2-security・similar）が増えた

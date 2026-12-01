@@ -28,7 +28,6 @@ mod zoom;
 use std::path::PathBuf;
 
 use gpui_kit::*;
-use gpui_kit::component::Root;
 
 use crate::config::Config;
 use crate::viewer::{Startup, ViewerView};
@@ -88,9 +87,8 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
             viewer::bind_keys(cx);
 
             let options = window_options(cx);
-            let mut viewer: Option<Entity<ViewerView>> = None;
-            let opened = cx.open_window(options, |window, cx| {
-                let view = cx.new(|cx| {
+            let opened = gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| {
                     ViewerView::new(
                         startup,
                         overlay_duration,
@@ -100,20 +98,13 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
                         window,
                         cx,
                     )
-                });
-                viewer = Some(view.clone());
-                cx.new(|cx| Root::new(view, window, cx))
+                })
             });
 
-            let (window, viewer) = match (opened, viewer) {
-                (Ok(window), Some(viewer)) => (window, viewer),
-                (Err(error), _) => {
+            let (window, viewer) = match opened {
+                Ok(opened) => opened,
+                Err(error) => {
                     report::error(&format!("ウィンドウを開けませんでした。\n\n{error:#}"));
-                    cx.quit();
-                    return;
-                }
-                (Ok(_), None) => {
-                    report::error("ウィンドウの初期化に失敗しました。");
                     cx.quit();
                     return;
                 }
@@ -149,7 +140,7 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
 /// channel, a foreground task drains it (spec §3).
 fn serve_launch_requests(
     primary: ipc::Primary,
-    window: WindowHandle<Root>,
+    window: AnyWindowHandle,
     viewer: Entity<ViewerView>,
     cx: &mut App,
 ) {
