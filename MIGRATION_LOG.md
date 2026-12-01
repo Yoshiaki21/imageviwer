@@ -276,7 +276,7 @@ rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_deriv
 - 切替は 1 秒間隔で → を押すので、ほぼ先読み済みの画像への切替（表示までの描画時間）を測っている
 - 動作（G4）は全段階で Stage 0 と同じ結果。X11 の「Ctrl なしホイールの 1 ノッチ目が効かない」は移行前からの挙動
 - ソースの変更は 2 か所だけ: `gpui_kit::open_window`（Stage 1）と `ScrollEvent` / `on_scroll`（Stage 2）
-- **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」
+- **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」。最終版（0.12.0）は末尾の「Windows での確認」で確認済み
 
 ---
 
@@ -301,3 +301,36 @@ rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_deriv
     フレーム 平均 0.18 → 0.15 ms・最大 0.46 → 0.48 ms。差は誤差の内で、悪化なし
 - アドバイザリ: 版が変わった・新しく入った 52 クレートを OSV に照会し、該当なし。Stage 7 の残りは変わらない
 - 想定外の事象・判断保留事項: なし
+
+---
+
+## Windows での確認（gpui-kit 0.12.0、2026-12-01）
+
+最終版（`17c16f4` 時点の 0.12.0）だけを確認した。各段階のコミットは個別に確認していない。
+
+- 環境: Windows 11 Pro 26300 / rustc 1.100.1（MSVC）。4K モニタ（表示スケール 200%）
+- **rustc 1.99.1 ではビルドできない**: gpui-pre-macros 0.3.15 が `trim_prefix_suffix`、gpui-pre 0.3.15 が
+  もう 1 つ（rust-lang/rust#144426）の 1.99 では不安定な API を使う。1.100 に上げてビルドが通った。
+  `Cargo.toml` の `rust-version` を 1.90 → 1.100 に
+- G1・G3: `cargo build` / `cargo build --release` / `cargo test`（104 passed）OK
+- G2: clippy 1.100 の新しい lint `chunks_exact_to_as_chunks` が `src/ipc/windows.rs`（Windows でだけ
+  コンパイルされる）で 1 件 → `as_chunks::<2>()` に直して警告 0。gpui-kit とは無関係（ツールチェーン更新の影響）
+- G4: perf-log 付き release の exe を別フォルダにコピーし、`verbose = true`、日本語名の 3 フォルダ
+  （`フォルダA〜C/画像_001〜006`、JPEG・PNG 3000×2000、JPEG XL 1600×1200。`make_set.sh` は使わず
+  `image` + `zune-jpegxl` で生成）で、computer-use と `SendInput` で実際に操作し、debug ログで確認。すべて OK:
+  - 起動・JPEG 表示（日本語パス）、→ で PNG・JPEG XL、←、Enter でフルスクリーン
+  - 左クリック 4 分割（右下・左下・右上・左上）、ホイール上下、右クリック（左上は何もしない・右下でランダム）
+  - Ctrl+ホイールの拡大・ドラッグでのパン（`zoom/pan frames` が出る）、ドラッグ後にクリック扱いされない、
+    Ctrl+ホイール下でフィットに戻る、ダブルクリックでフルスクリーン解除
+  - ↓↓（次のフォルダ）、↓（お知らせ）、↑、R、F5、Delete（ゴミ箱へ。ファイルが消える）
+  - ウィンドウのリサイズ後の表示と保存（`[window]` が 1285×813 に）、最大化、Esc・Ctrl+Q で終了、
+    `[last_opened]` / `[folder_history]` の保存、引数なし起動での復元
+  - 多重起動: 2 つ目の起動が名前付きパイプでパスを渡して終了し、既存のウィンドウがその画像に切り替わる
+  - computer-use の Ctrl+スクロールは Ctrl が届かず普通のホイールになるので、Ctrl+ホイールは `SendInput` で送った
+- Delete 時に gpui-pre が `RefCell already borrowed` を ERROR で 4 行出す（移動・表示は正常）。
+  Stage 0（gpui-kit 0.6.6 / gpui-pre 0.3.6）の exe でも同じ操作で 6 行出るので、移行前からの挙動
+- 終了時の `window not found`（CLAUDE.md §6）は Windows の 0.12.0 ではログを確かめた 2 回（Ctrl+Q・Esc）とも出なかった
+- 性能（参考。計測フォルダが Linux と違うので表とは比べられない）: 起動 191.6 / 199.0 / 271.2 ms、
+  切替 2.1〜16.3 ms（先読み済み）・フォルダ移動 18.9〜44.1 ms、ズーム中フレーム 平均 0.21 ms / 最大 0.29 ms
+- 未確認: リサイズ中のちらつき（スクリーンショットでは見られない）、G5 の 3 回計測、GPUI Fast（Stage 6）
+- ユーザーも Windows の実機で動作を確認した（2026-12-01）
