@@ -15,6 +15,9 @@ use crate::app_paths;
 /// output out of `viewer.log`.
 const OWN_TARGET: &str = "imageviewer";
 
+/// Where `perf` logs its timings.
+const PERF_TARGET: &str = "imageviewer::perf";
+
 static LOGGER: OnceLock<FileLogger> = OnceLock::new();
 
 struct FileLogger {
@@ -27,6 +30,8 @@ impl Log for FileLogger {
         match metadata.level() {
             // Problems are always worth recording, whoever reported them.
             Level::Error | Level::Warn => true,
+            // A `perf-log` build exists to record these timings.
+            _ if cfg!(feature = "perf-log") && metadata.target().starts_with(PERF_TARGET) => true,
             // Detail is only useful from this crate; GPUI's own debug output
             // would bury it.
             _ => self.verbose && metadata.target().starts_with(OWN_TARGET),
@@ -91,6 +96,9 @@ pub fn init(enabled: bool, verbose: bool) {
         LevelFilter::Off
     } else if verbose {
         LevelFilter::Debug
+    } else if cfg!(feature = "perf-log") {
+        // Lets `perf` through; `enabled` still keeps everything else out.
+        LevelFilter::Info
     } else {
         LevelFilter::Warn
     };

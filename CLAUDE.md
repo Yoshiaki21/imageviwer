@@ -92,6 +92,7 @@
 | ファイル名の並び順 | `src/natural_sort.rs` |
 | `config.toml` の項目追加・書式変更 | `src/config.rs` |
 | ログの出力先・書式・フィルタ | `src/logging.rs` |
+| 性能計測ログ（起動〜最初の表示・画像切替・ズーム／パン中のフレーム時間） | `src/perf.rs`（`--features perf-log` のときだけ有効。無効時は空の関数） |
 | `config.toml` / `viewer.log` の置き場所 | `src/app_paths.rs` |
 | エラーをユーザーに見せる（メッセージボックス・パニックフック） | `src/report.rs` |
 | 多重起動制御・既存ウィンドウへのパス受け渡し | `src/ipc/mod.rs`（共通 API）、`src/ipc/unix.rs`、`src/ipc/windows.rs` |
@@ -161,6 +162,7 @@ cargo build --release
 cargo test
 cargo clippy --all-targets
 cargo run -- /path/to/image.png
+cargo build --release --features perf-log   # 性能計測ログを viewer.log に出す（verbose 不要）
 ```
 
 ### 6. 既知の制約・注意点

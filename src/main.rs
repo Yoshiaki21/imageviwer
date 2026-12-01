@@ -16,6 +16,7 @@ mod library;
 mod logging;
 mod media;
 mod natural_sort;
+mod perf;
 mod pointer;
 mod prefetch;
 mod report;
@@ -40,6 +41,7 @@ const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024., 768.);
 fn main() {
     // First, so that anything failing below is reported instead of vanishing.
     report::install_panic_hook();
+    perf::mark_process_start();
 
     let requested_path = std::env::args_os().nth(1).map(PathBuf::from);
 
