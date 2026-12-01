@@ -48,6 +48,7 @@
 | 0 | 0.6.6 | 262.9（271.6 / 262.9 / 231.6） | 6.30（5.60 / 6.30 / 6.55） | 0.27 / 0.56 |
 | 1 | 0.7.3 | 259.5（259.5 / 242.4 / 264.4） | 7.15（8.15 / 6.35 / 7.15） | 0.17 / 0.41 |
 | 2 | 0.8.1 | 260.9（268.5 / 260.9 / 249.1） | 5.95（5.75 / 6.40 / 5.95） | 0.31 / 0.63 |
+| 3 | 0.9.1 | 262.1（262.1 / 263.8 / 240.2） | 6.15（7.10 / 6.15 / 6.05） | 0.32 / 0.56 |
 
 ---
 
@@ -137,3 +138,27 @@ gpui-component のコンポーネントは `Root` 以外使っていない（Dat
     ウィンドウに届かない。X11 の G4 と wheelprobe は、ディスプレイの復帰後に `systemd-inhibit --what=idle:sleep` の下でやり直した（上の結果）
   - 新しい WARN: `gpui::text_system - failed to load font ".SystemUIFont"`（起動時に 1 行）。キャプションの文字は
     スクリーンショットで Stage 1 と見分けがつかない（代替フォントで表示されている）
+
+---
+
+## Stage 3: gpui-kit 0.8.1 → 0.9.1
+
+- 解決後の版: gpui-kit 0.9.1 / gpui-component 0.9.1 / gpui-base 0.9.1 / gpui-pre 0.3.12
+- 修正内容:
+  - `Cargo.toml`: `gpui-kit = "=0.9.1"`
+  - `Cargo.lock`: `cargo update -p rustls-webpki` で rustls-webpki 0.103.15 → **0.103.17** — 下記のセキュリティ参照
+  - ソースの修正なし（`Theme { .. }` リテラル・`text_system`・テストでの実時間 sleep・`DisplayMap` は未使用）
+- G1〜G3: OK（警告 0、104 passed）
+- G4: Wayland 23/23 OK、X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目。Stage 0 と同じ）。Windows は要手動確認
+  - 重点確認: キャプションの配色・文字はスクリーンショットで Stage 2 と同じ。フェード（`with_animation`）後に次の表示が正常。
+    Linux での終了は Ctrl+Q（終了コード 0）・SIGTERM とも固まらない
+- G5: 起動 262.1 ms / 切替 6.15 ms / フレーム 平均 0.32 ms 最大 0.56 ms（基準値との差: 起動 −0.8、切替 −0.15、
+  平均 +0.05、最大 ±0。悪化なし）
+- セキュリティ:
+  - rustls-webpki は gpui-kit-assets → gpui-pre-reqwest → rustls 経由で入る。`webpki-root-certs` は依存ツリーに無い
+  - gpui-kit 0.9.1 のリリースノートの「rustls-webpki / webpki-root-certs を CVE 対応版に更新」は gpui-component の
+    リポジトリ自身の Cargo.lock の話で、依存する側には伝わらない。`cargo update -p gpui-kit` だけでは 0.103.15 のままだった
+  - 0.103.15 は RUSTSEC-2026-0382（2026-10-20「Certificate verification may accept distrusted intermediates」、
+    修正版 `>=0.103.16, <0.104.0-alpha.1`）に該当するため、Lock だけ 0.103.17 に上げた
+- 想定外の事象・判断保留事項: 上の rustls-webpki の件のみ。`cargo-audit` のインストールは実行環境の権限で拒否されたので、
+  アドバイザリは rustsec.org を直接見て確認した
