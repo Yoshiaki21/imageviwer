@@ -230,7 +230,7 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
 - 2026-12-01: gpui-kit 0.12.0 を Windows 版の実機で確認（自動操作による確認と、ユーザーによる確認。ズーム・ドラッグ移動の Windows 確認を含む）。
   rust-version を 1.100 に、clippy 1.100 の新しい lint に合わせて `ipc/windows.rs` を修正。
 - 2026-12-01: JPEG XL のデコードを高速化（jxl-rs を直接使い BGRA8 で出力、rayon で 1 枚を並列化）。24MP で約 9 倍。
-  計画と計測は `docs/jxl-speedup-plan.md` / `docs/jxl-speedup-results.md`。KDE 版で確認。Windows 版の確認はまだ。
+  計画と計測は `docs/jxl-speedup-plan.md` / `docs/jxl-speedup-results.md`。KDE 版と Windows 版の実機で確認。
 
 ---
 
