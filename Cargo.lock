@@ -3537,6 +3537,7 @@ dependencies = [
  "image",
  "jxl",
  "log",
+ "rayon",
  "serde",
  "smallvec",
  "toml 0.9.12+spec-1.1.0",

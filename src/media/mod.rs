@@ -8,6 +8,7 @@
 mod bench;
 mod jpeg;
 mod jxl;
+mod jxl_runner;
 mod png;
 
 use std::path::Path;

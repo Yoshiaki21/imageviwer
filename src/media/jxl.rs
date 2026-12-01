@@ -13,6 +13,7 @@ use jxl::api::{
     JxlPixelFormat,
 };
 
+use super::jxl_runner::RayonRunner;
 use super::{DecodedImage, ImageDecoder, ImageFormat};
 
 pub struct JxlDecoder;
@@ -61,7 +62,11 @@ fn decode_bytes(data: &[u8]) -> Result<DecodedImage> {
         let mut output = JxlOutputBuffer::new(&mut pixels, height, row_bytes);
         loop {
             match decoder
-                .process(&mut input, Some(std::slice::from_mut(&mut output)), None)
+                .process(
+                    &mut input,
+                    Some(std::slice::from_mut(&mut output)),
+                    Some(&mut RayonRunner),
+                )
                 .context("decoding pixels")?
             {
                 Event::FrameHeader => {}
