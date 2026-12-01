@@ -234,3 +234,45 @@ gpui-component のコンポーネントは `Root` 以外使っていない（Dat
   どちらも 1 ms 未満）。exe は約 3.5 MB 大きい。GPUI Fast は「notify されていないビューは前フレームを再利用する」
   ので、このアプリのように画面全体を 1 つのビューで描く構成では効果が出にくいと考えられる（推測）
 - Windows では未評価（要手動確認）
+
+---
+
+## Stage 7: 仕上げ
+
+### 残っているアドバイザリ（2026-12-01 時点）
+
+`cargo-audit` / `cargo-deny` は入っておらず、インストールは実行環境の権限で拒否された。代わりに Cargo.lock の
+レジストリ由来の 824 クレートを OSV（api.osv.dev、RustSec を収録）に照会した。**すべて Stage 0 の Cargo.lock から
+既にあったもので、移行で増えたものは無い**（rustls-webpki の RUSTSEC-2026-0382 は Stage 3 で解消済み）。
+
+修正版があるもの（いずれも `Cargo.toml` を変えずに `cargo update` で上がることを dry-run で確認。今回は更新していない）:
+
+| クレート | 版 | アドバイザリ | 修正版 | Linux のビルドに入るか |
+|---|---|---|---|---|
+| heapless | 0.9.3 | RUSTSEC-2026-0574〜0582（use after free、データ競合など 9 件） | 0.9.4 | 入る |
+| rustix | 1.1.5 | RUSTSEC-2026-0486（xattr、長さ 0 のバッファ） | 1.1.6 | 入る |
+| url | 2.5.8 | RUSTSEC-2026-0592（入れ子の `blob:` URL の `Url::origin()` でスタックオーバーフロー） | 2.5.9（`--precise` が要る） | 入る（gpui-pre 経由） |
+| rustls | 0.23.45 | RUSTSEC-2026-0346〜0349（Debug 出力での秘密の露出、Brotli 展開のメモリ、ECH、鍵交換のダウングレード） | 0.23.46 | 他 OS のみ |
+| tokio | 1.53.1 | RUSTSEC-2026-0386（`AsyncFd::new` の I/O safety） | 1.53.3 以降 | 他 OS のみ |
+| quinn-proto | 0.11.18 | RUSTSEC-2026-0523 / 0524 | 0.11.19 | ビルドされない |
+| quinn-udp | 0.5.15 | RUSTSEC-2026-0538 | 0.5.16 | ビルドされない |
+
+保守終了の通知のみ（修正版なし）: chrono（RUSTSEC-2026-0543。**imageviewer が直接使っている**）、instant、paste、
+rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_derive。
+
+このアプリはネットワークに出ないので、rustls・url・quinn の件が実際に問題になる経路はほぼ無いと見ている（推測）。
+
+### まとめ: 性能（Linux / KDE Wayland、中央値）
+
+| | 起動 (ms) | 切替 (ms) | ズーム中フレーム 平均 / 最大 (ms) |
+|---|---|---|---|
+| Stage 0（gpui-kit 0.6.6） | 262.9 | 6.30 | 0.27 / 0.56 |
+| Stage 5（gpui-kit 0.11.0） | 251.8 | 6.80 | 0.20 / 0.52 |
+| Stage 6（0.11.0 + GPUI Fast、別の交互計測 5 回） | 242.0（既定 244.6） | 6.60（既定 6.60） | 0.20 / 0.75（既定 0.18 / 0.46） |
+
+- どの段階でも、計測のぶれ（起動で ±50ms）を超える悪化は無い。起動は −11 ms、ズーム中フレームの平均は −0.07 ms と
+  わずかに速いが、ぶれの内
+- 切替は 1 秒間隔で → を押すので、ほぼ先読み済みの画像への切替（表示までの描画時間）を測っている
+- 動作（G4）は全段階で Stage 0 と同じ結果。X11 の「Ctrl なしホイールの 1 ノッチ目が効かない」は移行前からの挙動
+- ソースの変更は 2 か所だけ: `gpui_kit::open_window`（Stage 1）と `ScrollEvent` / `on_scroll`（Stage 2）
+- **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」
