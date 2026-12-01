@@ -15,6 +15,7 @@
 - exe は `cargo build --release --features perf-log` のもの。perf-log の行は verbose なしでも `viewer.log` に出る
 - 計測フォルダ: `make_set.sh` で作る 50 枚（`写真フォルダ/画像_001〜050`。i%5 が 0,1 → JPEG 6000×4000、
   2,3 → PNG 4000×3000、4 → JPEG XL 4000×3000。seed 固定）
+- 自動テスト中に画面がスリープすると入力が届かなくなるので、`systemd-inhibit --what=idle:sleep` の下で流す
 - G5（`drive.py`、3 回）: 1 回ごとに `画像_001.jpg` で起動 → → を 1 秒間隔で 10 回 → Enter でフルスクリーン →
   Ctrl+ホイール上 5 ノッチ → 3 秒ドラッグ → Ctrl+ホイール下でフィットに戻す
   - 起動: `startup to first image painted` の中央値
@@ -46,6 +47,7 @@
 |---|---|---|---|---|
 | 0 | 0.6.6 | 262.9（271.6 / 262.9 / 231.6） | 6.30（5.60 / 6.30 / 6.55） | 0.27 / 0.56 |
 | 1 | 0.7.3 | 259.5（259.5 / 242.4 / 264.4） | 7.15（8.15 / 6.35 / 7.15） | 0.17 / 0.41 |
+| 2 | 0.8.1 | 260.9（268.5 / 260.9 / 249.1） | 5.95（5.75 / 6.40 / 5.95） | 0.31 / 0.63 |
 
 ---
 
@@ -112,3 +114,26 @@ gpui-component のコンポーネントは `Root` 以外使っていない（Dat
   （基準値との差: 起動 −3.4 ms、切替 +0.85 ms、フレーム 平均 −0.10 ms 最大 −0.15 ms。悪化なし）
 - 想定外の事象・判断保留事項: なし。`cargo update -p gpui-kit` で、gpui の推移的依存 57 クレートが Cargo.lock から消え
   （bindgen・tracing-subscriber・x11-clipboard・gpui-pre-perf など）、3 クレート（objc2-core-services・objc2-security・similar）が増えた
+
+---
+
+## Stage 2: gpui-kit 0.7.3 → 0.8.1
+
+- 解決後の版: gpui-kit 0.8.1 / gpui-component 0.8.1 / gpui-base 0.8.1 / gpui-pre 0.3.10
+- 修正内容:
+  - `Cargo.toml`: `gpui-kit = "=0.8.1"`
+  - `src/viewer.rs`: `ScrollWheelEvent` → `ScrollEvent`、`.on_scroll_wheel(...)` → `.on_scroll(...)` — 0.8.1 で非推奨になったため
+    （型は改名のみで、フィールドに `source: ScrollSource` が増えただけ）。自前のメソッド名 `on_scroll_wheel` はそのまま
+  - `Modifiers::secondary` / `Keystroke::parse` / `unparse` は未使用。`KeyBinding::new` は文字列リテラルだけなので修正不要
+- G1〜G3: OK（警告 0、104 passed）
+- G4: Wayland 23/23 OK、X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目。Stage 0 と同じ）。Windows は要手動確認
+  - 重点確認のホイール: wheelprobe は Wayland 1 ノッチ = 1 枚、X11 は 2 ノッチ目から 1 ノッチ = 1 枚で Stage 0 と同じ。
+    Ctrl+ホイール 5 ノッチ後のスクリーンショットは Stage 1 と拡大率・位置が同じ（方向・感度に変化なし）。
+    トラックパッドはこのマシンに無いため未確認
+- G5: 起動 260.9 ms / 切替 5.95 ms / フレーム 平均 0.31 ms 最大 0.63 ms（基準値との差: 起動 −2.0、切替 −0.35、
+  平均 +0.04、最大 +0.07。悪化なし）
+- 想定外の事象・判断保留事項:
+  - 10:47:08 にディスプレイ（DP-1）の接続が切れ、KWin の出力が 0 になった。それ以降は Stage 1 の exe でも入力が
+    ウィンドウに届かない。X11 の G4 と wheelprobe は、ディスプレイの復帰後に `systemd-inhibit --what=idle:sleep` の下でやり直した（上の結果）
+  - 新しい WARN: `gpui::text_system - failed to load font ".SystemUIFont"`（起動時に 1 行）。キャプションの文字は
+    スクリーンショットで Stage 1 と見分けがつかない（代替フォントで表示されている）

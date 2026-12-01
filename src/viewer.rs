@@ -550,7 +550,7 @@ impl ViewerView {
     /// held the wheel zooms instead, around the pointer (spec §5).
     fn on_scroll_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -567,7 +567,7 @@ impl ViewerView {
     /// the image point under the pointer in place.
     fn zoom_by_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1055,7 +1055,7 @@ impl Render for ViewerView {
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .on_scroll_wheel(cx.listener(Self::on_scroll_wheel))
+            .on_scroll(cx.listener(Self::on_scroll_wheel))
             .on_action(cx.listener(Self::on_quit))
             .cursor(cursor)
             .size_full()
