@@ -4,6 +4,8 @@
 //! [`ImageFormat`] variant; every `match` on it here is exhaustive, so the
 //! compiler points at each place that still needs work.
 
+#[cfg(test)]
+mod bench;
 mod jpeg;
 mod jxl;
 mod png;
