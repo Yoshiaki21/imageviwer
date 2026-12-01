@@ -217,7 +217,8 @@ gpui-component のコンポーネントは `Root` 以外使っていない（Dat
 ## Stage 6（任意）: GPUI Fast バックエンドの評価 — 採用の判断はユーザーが行う
 
 - 構成: `gpui-kit = { version = "0.11", features = ["gpui-fast"] }`（gpui-fast 0.1.19）。評価のあと `Cargo.toml` は
-  `gpui-kit = "0.11"` に戻した（Cargo.lock は gpui-fast を任意の依存として既に含むので変化なし）
+  `gpui-kit = "0.11"` に戻した。有効にすると Cargo.lock の依存の辺が 6 行増える（gpui-fast・gpui-fast-web・zed-scap）が、
+  それも Stage 5 の状態に戻した（`cargo build --locked` が通ることを確認）
 - ソースの修正なしでビルドできた。G1〜G3: OK（警告 0、104 passed）
 - G4: Wayland 23/23 OK、X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目。既定のバックエンドと同じ）。
   wheelprobe・moddrag も同じ結果。`.SystemUIFont` の WARN は `gpui::fast::text` から出る
