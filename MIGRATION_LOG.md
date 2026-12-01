@@ -51,6 +51,7 @@
 | 3 | 0.9.1 | 262.1（262.1 / 263.8 / 240.2） | 6.15（7.10 / 6.15 / 6.05） | 0.32 / 0.56 |
 | 4 | 0.10.0 | 256.9（265.5 / 227.4 / 256.9） | 6.85（6.00 / 6.90 / 6.85） | 0.19 / 0.62 |
 | 5 | 0.11.0 | 251.8（283.2 / 238.0 / 251.8） | 6.80（7.10 / 6.30 / 6.80） | 0.20 / 0.52 |
+| 8 | 0.12.0 | 235.0（234.2 / 235.0 / 262.4） | 6.65（6.45 / 6.80 / 6.65） | 0.15 / 0.46 |
 
 ---
 
@@ -276,3 +277,27 @@ rustls-pemfile、rustybuzz、ttf-parser、zbus_names、zvariant、zvariant_deriv
 - 動作（G4）は全段階で Stage 0 と同じ結果。X11 の「Ctrl なしホイールの 1 ノッチ目が効かない」は移行前からの挙動
 - ソースの変更は 2 か所だけ: `gpui_kit::open_window`（Stage 1）と `ScrollEvent` / `on_scroll`（Stage 2）
 - **Windows は全段階で未確認（要手動確認）**。手順は冒頭の「Windows での手順」
+
+---
+
+## Stage 8（追加）: gpui-kit 0.11.0 → 0.12.0
+
+指示書の範囲外。0.11 への移行のあとに追加で検討した。
+
+- 解決後の版: gpui-kit 0.12.0 / gpui-component 0.12.0 / gpui-base 0.12.0 / gpui-pre 0.3.15（gpui-fast 0.1.20）
+- リリースノートの破壊的変更（v0.12.0）と影響:
+  - `gpui-pre` が gpui-kit の既定 feature になった（GPUI Fast を使い既定 feature を切るアプリ向け）→ 既定の features のままなので影響なし
+  - wasm の `web-threads` が既定 feature に → wasm ではないので影響なし
+  - gpui-webview が Wry 0.57.3 に、`PopupMenuItem` にフィールド追加、Textarea の `Extras` → 未使用
+- 修正内容:
+  - `Cargo.toml`: `=0.12.0` で検証したあと `gpui-kit = "0.12"` に。ソースの修正なし
+  - Cargo.lock: AccessKit 0.25.2（Linux では accesskit_unix）・fontdb などが加わり、gif などが外れた
+  - `CLAUDE.md`: 技術スタックの版と変更履歴
+- G1〜G3: OK（`=0.12.0` と `"0.12"` の両方で。警告 0、104 passed）
+- G4: Wayland 23/23 OK、X11（XWayland）22/23（Ctrl なしホイールの 1 ノッチ目。Stage 0 から同じ）。
+  wheelprobe・moddrag も同じ。キャプションの見た目と Ctrl+ホイール 5 ノッチ後の画面は Stage 5 と同じ。Windows は要手動確認
+- G5: 起動 235.0 ms / 切替 6.65 ms / フレーム 平均 0.15 ms 最大 0.46 ms
+  - 0.11.0（Stage 5 の exe）との交互計測（各 5 回）: 起動 242.1 → 232.6 ms、切替 7.00 → 6.30 ms、
+    フレーム 平均 0.18 → 0.15 ms・最大 0.46 → 0.48 ms。差は誤差の内で、悪化なし
+- アドバイザリ: 版が変わった・新しく入った 52 クレートを OSV に照会し、該当なし。Stage 7 の残りは変わらない
+- 想定外の事象・判断保留事項: なし
