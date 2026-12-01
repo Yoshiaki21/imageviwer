@@ -46,8 +46,9 @@
   ウィンドウは `gpui_kit::open_window` で開く（Root の組み立てを gpui-kit に任せる、0.7 以降の推奨）。
 - 画像デコード: `image 0.25`（`png` / `jpeg` フィーチャのみ）。gpui 自身と同じメジャー版なので
   `image::Frame` が `gpui::RenderImage` にそのまま渡せる。
-- JPEG XL: `jxl-image-rs-integration 0.8`（jxl-rs の `image` 用アダプタ。jxl-rs 本体 `jxl` は `=0.8.0` に固定される）。
-  `image::DynamicImage` に乗るので PNG/JPEG と同じ BGRA 変換を使い回せるため。向きの補正は jxl-rs が行う。
+- JPEG XL: `jxl =0.8.0`（jxl-rs 本体を直接使う）。BGRA8 を直接出力させ、変換・チャンネルの入れ替えをしないため
+  （`image` 用アダプタ `jxl-image-rs-integration` は RGB/16bit/float で出力し、その後の変換が重かった）。
+  向きの補正とグレースケールの 3 チャンネル化は jxl-rs が行う。
   出力の色空間を指定する API が無いので、埋め込みプロファイルが sRGB 以外の可逆画像はそのまま 8bit に丸めて表示する。
 - テスト用の JPEG XL の生成: `zune-jpegxl` + `zune-core`（dev-dependencies のみ）。`image` も jxl-rs も
   JPEG XL をエンコードできず、バイナリのテスト画像をリポジトリに置かずに済むため。
@@ -88,7 +89,7 @@
 | ズーム速度の設定 | `config.rs` の `ZoomConfig`（`[zoom] step_percent`） |
 | フォルダ名・ファイル名の表示／「前（次）のフォルダはありません」等のお知らせ | `src/viewer.rs` の `show_caption()` / `display_caption()` / `render_caption()`（種類は `CaptionText`）、表示時間は `config.rs` の `OverlayConfig` |
 | 対応画像フォーマットの追加 | `src/media/mod.rs` の `ImageFormat` に列挙子を追加し、`src/media/<形式>.rs` を作る |
-| 画像のデコード処理そのもの | `src/media/png.rs` / `src/media/jpeg.rs`（共通部は `mod.rs` の `decode_as`）、`src/media/jxl.rs`（`image` に JXL の列挙子が無いので `decode_as` を通さない） |
+| 画像のデコード処理そのもの | `src/media/png.rs` / `src/media/jpeg.rs`（共通部は `mod.rs` の `decode_as`）、`src/media/jxl.rs`（jxl-rs の API を直接使うので `decode_as` を通さない。BGRA で受け取る `DecodedImage::from_bgra()`） |
 | フォルダ走査・次/前の画像・兄弟フォルダ探索 | `src/library.rs` |
 | ファイル名の並び順 | `src/natural_sort.rs` |
 | `config.toml` の項目追加・書式変更 | `src/config.rs` |
@@ -193,8 +194,8 @@ cargo build --release --features perf-log   # 性能計測ログを viewer.log �
   上限は `[prefetch] memory_mb`。
 - `config.toml` の書き出しは終了時（ウィンドウを閉じる／Esc／Ctrl+Q）と、起動時に `[last_opened]` が
   使えず記録を消したときだけ。強制終了ではその回の位置・ウィンドウサイズ・`[folder_history]` は保存されない。
-- **jxl-rs は発展途上（0.x）。このプロジェクトを更新するときは毎回、jxl-rs（crates.io の `jxl` /
-  `jxl-image-rs-integration`）の新しい版が出ていないか確認し、できれば最新版に更新する。**
+- **jxl-rs は発展途上（0.x）。このプロジェクトを更新するときは毎回、jxl-rs（crates.io の `jxl`）の新しい版が
+  出ていないか確認し、できれば最新版に更新する。**
   0.x の間は版が上がるたびに API が変わりうるので、`Cargo.toml` の版指定を上げて `src/media/jxl.rs` を
   直し、`cargo test` を通す。出力の色空間を指定する API が増えていれば sRGB 出力に切り替える（仕様 §6）。
   互換性のない版しかなく更新を見送る場合は、その理由を一言ここに残す。

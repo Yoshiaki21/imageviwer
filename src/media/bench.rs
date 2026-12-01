@@ -22,14 +22,19 @@ const RUNS: usize = 10;
 #[test]
 #[ignore = "benchmark; needs JXL_BENCH_DIR"]
 fn jxl_bench() {
-    let dir = std::env::var_os("JXL_BENCH_DIR").expect("set JXL_BENCH_DIR to a folder of .jxl files");
+    let dir =
+        std::env::var_os("JXL_BENCH_DIR").expect("set JXL_BENCH_DIR to a folder of .jxl files");
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
         .expect("reading JXL_BENCH_DIR")
         .map(|entry| entry.expect("listing JXL_BENCH_DIR").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "jxl"))
         .collect();
     files.sort();
-    assert!(!files.is_empty(), "no .jxl files in {}", PathBuf::from(dir).display());
+    assert!(
+        !files.is_empty(),
+        "no .jxl files in {}",
+        PathBuf::from(dir).display()
+    );
 
     println!("| file | size | median ms | min ms | mean B,G,R,A |");
     println!("|---|---|---:|---:|---|");
@@ -70,5 +75,6 @@ fn channel_means(bgra: &[u8]) -> String {
         }
     }
     let pixels = (bgra.len() / 4).max(1) as f64;
-    sums.map(|sum| format!("{:.1}", sum as f64 / pixels)).join(",")
+    sums.map(|sum| format!("{:.1}", sum as f64 / pixels))
+        .join(",")
 }

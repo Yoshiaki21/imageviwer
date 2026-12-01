@@ -28,7 +28,7 @@ async-channel = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 trash = "5"
 fastrand = "2"
-jxl-image-rs-integration = "0.8"
+jxl = "=0.8.0"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.60", features = [

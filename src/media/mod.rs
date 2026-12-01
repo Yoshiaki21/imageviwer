@@ -33,6 +33,13 @@ impl DecodedImage {
         Self { bgra }
     }
 
+    /// For decoders that already write BGRA8 (jxl-rs): no conversion, no swap.
+    fn from_bgra(width: u32, height: u32, bgra: Vec<u8>) -> Result<Self> {
+        let bgra =
+            RgbaImage::from_raw(width, height, bgra).context("pixel buffer size mismatch")?;
+        Ok(Self { bgra })
+    }
+
     pub fn width(&self) -> u32 {
         self.bgra.width()
     }
@@ -236,6 +243,19 @@ mod tests {
 
         let decoded = decode(&path).expect("decodes");
         assert_eq!(decoded.pixel(2, 2), [30, 20, 10, 128]);
+    }
+
+    #[test]
+    fn a_grayscale_jxl_spreads_to_bgra() {
+        let tree = TempTree::new("decode-jxl-gray");
+        let gray = tree.jxl_gray("gray.jxl", 6, 5, 77, None);
+        let gray_alpha = tree.jxl_gray("gray-alpha.jxl", 6, 5, 77, Some(140));
+
+        let decoded = decode(&gray).expect("grayscale decodes");
+        assert_eq!((decoded.width(), decoded.height()), (6, 5));
+        assert_eq!(decoded.pixel(5, 4), [77, 77, 77, 255]);
+        let decoded = decode(&gray_alpha).expect("grayscale with alpha decodes");
+        assert_eq!(decoded.pixel(5, 4), [77, 77, 77, 140]);
     }
 
     #[test]

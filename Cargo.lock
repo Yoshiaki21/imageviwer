@@ -3535,7 +3535,7 @@ dependencies = [
  "fastrand",
  "gpui-kit",
  "image",
- "jxl-image-rs-integration",
+ "jxl",
  "log",
  "serde",
  "smallvec",
@@ -3793,17 +3793,6 @@ dependencies = [
  "num-derive",
  "num-traits",
  "thiserror 2.0.20",
-]
-
-[[package]]
-name = "jxl-image-rs-integration"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "040122e58dac2a6ac1ef70ba8630f35461870c5e7f94d62d7db27f09f96bbe97"
-dependencies = [
- "bytemuck",
- "image",
- "jxl",
 ]
 
 [[package]]
