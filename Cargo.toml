@@ -7,12 +7,17 @@ description = "Minimal fullscreen-capable image viewer for Windows 11 and Linux 
 license = "MIT"
 build = "build.rs"
 
+[features]
+# Logs startup, image switch and zoom/pan frame timings (`src/perf.rs`), for
+# comparing builds. Off by default so normal builds measure nothing.
+perf-log = []
+
 [[bin]]
 name = "imageviewer"
 path = "src/main.rs"
 
 [dependencies]
-gpui-kit = "0.6"
+gpui-kit = "0.12"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"

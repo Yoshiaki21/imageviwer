@@ -40,9 +40,10 @@
 ### 2. 技術スタック
 
 - 言語: Rust 2021 edition / rust-version 1.90（`std::fs::File::try_lock` を使うため 1.89 以上が必須）
-- GUI: `gpui-kit 0.6`。gpui 本体・`gpui-component`・既定アイコンを 1 クレートで再エクスポートする公式の入口で、
+- GUI: `gpui-kit 0.12`（gpui-pre 0.3.15）。gpui 本体・`gpui-component`・既定アイコンを 1 クレートで再エクスポートする公式の入口で、
   `gpui` と `gpui-component` のバージョン不整合が起きないため採用。`use gpui_kit::*;` が gpui、
   `gpui_kit::component` が gpui-component。
+  ウィンドウは `gpui_kit::open_window` で開く（Root の組み立てを gpui-kit に任せる、0.7 以降の推奨）。
 - 画像デコード: `image 0.25`（`png` / `jpeg` フィーチャのみ）。gpui 自身と同じメジャー版なので
   `image::Frame` が `gpui::RenderImage` にそのまま渡せる。
 - JPEG XL: `jxl-image-rs-integration 0.8`（jxl-rs の `image` 用アダプタ。jxl-rs 本体 `jxl` は `=0.8.0` に固定される）。
@@ -92,6 +93,8 @@
 | ファイル名の並び順 | `src/natural_sort.rs` |
 | `config.toml` の項目追加・書式変更 | `src/config.rs` |
 | ログの出力先・書式・フィルタ | `src/logging.rs` |
+| 性能計測ログ（起動〜最初の表示・画像切替・ズーム／パン中のフレーム時間） | `src/perf.rs`（`--features perf-log` のときだけ有効。無効時は空の関数） |
+| 動作確認・性能計測の自動化（uinput で実際に操作する。Linux/KDE 専用） | `tools/migration-bench/`（使い方は同ディレクトリの README、結果の記録は `MIGRATION_LOG.md`） |
 | `config.toml` / `viewer.log` の置き場所 | `src/app_paths.rs` |
 | エラーをユーザーに見せる（メッセージボックス・パニックフック） | `src/report.rs` |
 | 多重起動制御・既存ウィンドウへのパス受け渡し | `src/ipc/mod.rs`（共通 API）、`src/ipc/unix.rs`、`src/ipc/windows.rs` |
@@ -161,6 +164,7 @@ cargo build --release
 cargo test
 cargo clippy --all-targets
 cargo run -- /path/to/image.png
+cargo build --release --features perf-log   # 性能計測ログを viewer.log に出す（verbose 不要）
 ```
 
 ### 6. 既知の制約・注意点
@@ -211,6 +215,7 @@ cargo run -- /path/to/image.png
   Windows 版と KDE 版の実機で確認。
 - 2026-11-11: Ctrl+ホイールのズームと拡大中のドラッグ移動を追加（`src/zoom.rs`、`[zoom] step_percent`）。
   仕様 §5・§12 を改めた。KDE 版の実機で確認。Windows 版の実機確認はまだ（後で行う）。
+- 2026-12-01: gpui-kit を 0.6.6 → 0.12.0 に段階的に更新（記録は `MIGRATION_LOG.md`）。KDE（Wayland・XWayland）で確認。Windows 版の実機確認はまだ。
 
 ---
 

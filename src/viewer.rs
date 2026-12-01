@@ -14,6 +14,7 @@ use crate::config::{Config, LastOpened, PrefetchConfig, WindowConfig};
 use crate::folder_history::FolderHistory;
 use crate::library::{self, Step};
 use crate::natural_sort::natural_cmp_paths;
+use crate::perf;
 use crate::pointer::{self, ClickArea, WheelNotches};
 use crate::prefetch::{self, Decoded, FileStamp, Lookup, Outcome, Prefetcher};
 use crate::report;
@@ -163,6 +164,7 @@ pub struct ViewerView {
     /// The left button held down on a zoomed image: a drag pans it, a
     /// release without moving is a click.
     drag: Option<Drag>,
+    perf: perf::Probe,
 }
 
 /// A left-button press on a zoomed image, not yet known to be a click or a
@@ -210,6 +212,7 @@ impl ViewerView {
             zoom: Zoom::fitted(),
             zoom_factor,
             drag: None,
+            perf: perf::Probe::default(),
         };
         view.content_changed(window, cx);
         view
@@ -398,6 +401,7 @@ impl ViewerView {
     /// that fail to decode are skipped by drawing again (spec §8).
     fn show_random_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         log::debug!("random image");
+        self.perf.switch_requested();
         self.start_seek(Pick::Random, window, cx);
     }
 
@@ -546,7 +550,7 @@ impl ViewerView {
     /// held the wheel zooms instead, around the pointer (spec §5).
     fn on_scroll_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -563,7 +567,7 @@ impl ViewerView {
     /// the image point under the pointer in place.
     fn zoom_by_wheel(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -611,6 +615,7 @@ impl ViewerView {
     /// skipped (spec §8).
     fn step_image(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         log::debug!("step image {step:?}");
+        self.perf.switch_requested();
         self.direction = step;
         self.start_seek(Pick::Step(step), window, cx);
     }
@@ -730,6 +735,7 @@ impl ViewerView {
             self.orphaned.push(previous);
         }
         self.reset_zoom();
+        self.perf.image_changed();
         self.show_caption(cx);
         cx.notify();
     }
@@ -809,6 +815,7 @@ impl ViewerView {
     /// the image last seen there, or its first image (spec §4).
     fn step_folder(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         log::debug!("step folder {step:?}");
+        self.perf.switch_requested();
         let Content::Gallery(gallery) = &self.content else {
             return;
         };
@@ -872,6 +879,7 @@ impl ViewerView {
         self.release_textures(window);
         self.schedule_decodes(window, cx);
         self.reset_zoom();
+        self.perf.image_changed();
         self.show_caption(cx);
         cx.notify();
     }
@@ -1021,6 +1029,11 @@ impl Render for ViewerView {
             self.windowed_bounds = Some(window.window_bounds().get_bounds());
         }
 
+        let perf_marker = self.perf.frame(
+            matches!(self.content, Content::Gallery(_)),
+            !self.zoom.is_fitted(),
+        );
+
         let cursor = match (&self.drag, self.zoom.is_fitted()) {
             (Some(drag), _) if drag.moved => CursorStyle::ClosedHand,
             (_, false) => CursorStyle::OpenHand,
@@ -1042,7 +1055,7 @@ impl Render for ViewerView {
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .on_scroll_wheel(cx.listener(Self::on_scroll_wheel))
+            .on_scroll(cx.listener(Self::on_scroll_wheel))
             .on_action(cx.listener(Self::on_quit))
             .cursor(cursor)
             .size_full()
@@ -1064,6 +1077,7 @@ impl Render for ViewerView {
                     .as_ref()
                     .map(|caption| self.render_caption(caption)),
             )
+            .children(perf_marker)
     }
 }
 

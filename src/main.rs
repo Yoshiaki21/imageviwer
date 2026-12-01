@@ -16,6 +16,7 @@ mod library;
 mod logging;
 mod media;
 mod natural_sort;
+mod perf;
 mod pointer;
 mod prefetch;
 mod report;
@@ -27,7 +28,6 @@ mod zoom;
 use std::path::PathBuf;
 
 use gpui_kit::*;
-use gpui_kit::component::Root;
 
 use crate::config::Config;
 use crate::viewer::{Startup, ViewerView};
@@ -40,6 +40,7 @@ const DEFAULT_WINDOW_SIZE: (f32, f32) = (1024., 768.);
 fn main() {
     // First, so that anything failing below is reported instead of vanishing.
     report::install_panic_hook();
+    perf::mark_process_start();
 
     let requested_path = std::env::args_os().nth(1).map(PathBuf::from);
 
@@ -86,9 +87,8 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
             viewer::bind_keys(cx);
 
             let options = window_options(cx);
-            let mut viewer: Option<Entity<ViewerView>> = None;
-            let opened = cx.open_window(options, |window, cx| {
-                let view = cx.new(|cx| {
+            let opened = gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| {
                     ViewerView::new(
                         startup,
                         overlay_duration,
@@ -98,20 +98,13 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
                         window,
                         cx,
                     )
-                });
-                viewer = Some(view.clone());
-                cx.new(|cx| Root::new(view, window, cx))
+                })
             });
 
-            let (window, viewer) = match (opened, viewer) {
-                (Ok(window), Some(viewer)) => (window, viewer),
-                (Err(error), _) => {
+            let (window, viewer) = match opened {
+                Ok(opened) => opened,
+                Err(error) => {
                     report::error(&format!("ウィンドウを開けませんでした。\n\n{error:#}"));
-                    cx.quit();
-                    return;
-                }
-                (Ok(_), None) => {
-                    report::error("ウィンドウの初期化に失敗しました。");
                     cx.quit();
                     return;
                 }
@@ -147,7 +140,7 @@ fn run(primary: Option<ipc::Primary>, requested_path: Option<PathBuf>, config: C
 /// channel, a foreground task drains it (spec §3).
 fn serve_launch_requests(
     primary: ipc::Primary,
-    window: WindowHandle<Root>,
+    window: AnyWindowHandle,
     viewer: Entity<ViewerView>,
     cx: &mut App,
 ) {
